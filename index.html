@@ -712,7 +712,6 @@
                     <div class="section-controls" role="group" aria-label="Protocols timeframe selection">
                         <button class="timeframe-btn active" data-section="protocols" data-timeframe="1d" aria-pressed="true">24H</button>
                         <button class="timeframe-btn" data-section="protocols" data-timeframe="7d" aria-pressed="false">7D</button>
-                        <button class="timeframe-btn" data-section="protocols" data-timeframe="30d" aria-pressed="false">1M</button>
                     </div>
                 </div>
                 <div class="table-container" id="protocolsContainer" role="region" aria-live="polite">
@@ -729,7 +728,6 @@
                     <div class="section-controls" role="group" aria-label="Chains timeframe selection">
                         <button class="timeframe-btn active" data-section="chains" data-timeframe="1d" aria-pressed="true">24H</button>
                         <button class="timeframe-btn" data-section="chains" data-timeframe="7d" aria-pressed="false">7D</button>
-                        <button class="timeframe-btn" data-section="chains" data-timeframe="30d" aria-pressed="false">1M</button>
                     </div>
                 </div>
                 <div class="table-container" id="chainsContainer" role="region" aria-live="polite">
@@ -747,7 +745,6 @@
                 <div class="section-controls" role="group" aria-label="Categories timeframe selection">
                     <button class="timeframe-btn active" data-section="categories" data-timeframe="1d" aria-pressed="true">24H</button>
                     <button class="timeframe-btn" data-section="categories" data-timeframe="7d" aria-pressed="false">7D</button>
-                    <button class="timeframe-btn" data-section="categories" data-timeframe="30d" aria-pressed="false">1M</button>
                 </div>
             </div>
             <div class="table-container" id="categoriesContainer" role="region" aria-live="polite">
@@ -777,8 +774,7 @@
             API_URL: 'https://api.llama.fi/protocols',
             TIMEFRAMES: Object.freeze({
                 DAY: '1d',
-                WEEK: '7d',
-                MONTH: '30d'
+                WEEK: '7d'
             })
         });
 
@@ -912,8 +908,7 @@
         function getChangeField(timeframe) {
             const fieldMap = {
                 [CONFIG.TIMEFRAMES.DAY]: 'change_1d',
-                [CONFIG.TIMEFRAMES.WEEK]: 'change_7d',
-                [CONFIG.TIMEFRAMES.MONTH]: 'change_1m'
+                [CONFIG.TIMEFRAMES.WEEK]: 'change_7d'
             };
             return fieldMap[timeframe] || 'change_1d';
         }
@@ -921,8 +916,7 @@
         function getTimeframeLabel(timeframe) {
             const labelMap = {
                 [CONFIG.TIMEFRAMES.DAY]: '24H',
-                [CONFIG.TIMEFRAMES.WEEK]: '7D',
-                [CONFIG.TIMEFRAMES.MONTH]: '1M'
+                [CONFIG.TIMEFRAMES.WEEK]: '7D'
             };
             return labelMap[timeframe] || '24H';
         }
@@ -981,7 +975,7 @@
             protocols.forEach(p => {
                 const chains = p.chains || [];
                 const change = p[field];
-
+                
                 if (change == null || !Number.isFinite(change) || chains.length === 0) return;
 
                 chains.forEach(chainName => {
