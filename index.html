@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>DeFi TVL Growth Tracker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #0f1220 0%, #121428 50%, #0d1a30 100%);
+            min-height: 100vh;
+            color: #e4e4e4;
+            padding: 18px;
+            position: relative;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            line-height: 1.28;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(circle at 18% 78%, rgba(0, 212, 255, 0.09) 0%, transparent 45%),
+                radial-gradient(circle at 82% 22%, rgba(123, 44, 191, 0.08) 0%, transparent 45%);
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            padding: 26px 0 12px;
+            margin-bottom: 6px;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            font-weight: 900;
+            letter-spacing: 0.2px;
+            background: linear-gradient(90deg, rgba(0,212,255,0.95), rgba(123,44,191,0.92));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+            line-height: 1.02;
+        }
+
+        header p {
+            color: #9aa6b8;
+            font-size: 1.05rem;
+            margin-bottom: 10px;
+            letter-spacing: 0.2px;
+        }
+
+        .header-controls {
+            display: flex;
+            justify-content: center;
+            margin-top: 8px;
+        }
+
+        .refresh-btn {
+            padding: 12px 28px;
+            border: none;
+            border-radius: 6px;
+            background: linear-gradient(90deg, rgba(0,212,255,0.95), rgba(123,44,191,0.88));
+            color: #fff;
+            cursor: pointer;
+            font-size: 1.0rem;
+            font-weight: 700;
+            box-shadow: 0 6px 18px rgba(11, 23, 40, 0.45);
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .refresh-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 26px rgba(11, 23, 40, 0.48);
+        }
+
+        .refresh-btn:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Stats - two rows of three */
+        .stats-grid {
+            margin: 20px 0 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(10px);
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+            border: 1px solid transparent;
+            border-image: linear-gradient(90deg, rgba(0,212,255,0.14), rgba(123,44,191,0.12)) 1;
+            box-shadow: 0 4px 14px rgba(2, 8, 20, 0.36), 0 0 18px rgba(0, 212, 255, 0.06);
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+            overflow: hidden;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 22px rgba(2, 8, 20, 0.43), 0 0 22px rgba(0, 212, 255, 0.08);
+        }
+
+        .stat-card .value {
+            font-size: 1.6rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, rgba(0,212,255,0.98), rgba(123,44,191,0.96));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: inline-block;
+        }
+
+        .stat-card .label {
+            color: #a1b0c4;
+            margin-top: 6px;
+            font-size: 0.88rem;
+        }
+
+        .stat-card .top-name {
+            color: rgba(0, 212, 255, 0.95);
+            font-weight: 700;
+            margin-top: 6px;
+            font-size: 0.95rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Layout */
+        .top-sections-wrapper {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 18px;
+        }
+
+        .section {
+            height: calc(100vh - 360px);
+            min-height: 480px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 20px;
+            padding-right: 12px;
+            background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.012));
+            backdrop-filter: blur(12px);
+            border-radius: 8px;
+            border: 1px solid transparent;
+            border-image: linear-gradient(90deg, rgba(0,212,255,0.10), rgba(123,44,191,0.08)) 1;
+            box-shadow: 0 8px 28px rgba(2,8,20,0.34), 0 0 24px rgba(0, 212, 255, 0.06);
+            transition: box-shadow 0.22s ease, border-color 0.22s ease;
+        }
+
+        .section:hover {
+            box-shadow: 0 12px 36px rgba(2,8,20,0.44), 0 0 34px rgba(0, 212, 255, 0.10);
+            border-image: linear-gradient(90deg, rgba(0,212,255,0.16), rgba(123,44,191,0.14)) 1;
+        }
+
+        #categories-section {
+            height: calc(100vh - 360px);
+            min-height: 480px;
+        }
+
+        /* Scrollbars */
+        .section::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        .section::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 4px;
+        }
+
+        .section::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, rgba(0,212,255,0.42), rgba(123,44,191,0.36));
+            border-radius: 4px;
+        }
+
+        .section::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, rgba(0,212,255,0.62), rgba(123,44,191,0.5));
+        }
+
+        /* Headers & Controls */
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 14px;
+            margin-bottom: 14px;
+            border-bottom: 1px solid rgba(0, 212, 255, 0.12);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .section-header h2 {
+            font-size: 1.38rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            letter-spacing: 0.2px;
+        }
+
+        .section-icon {
+            font-size: 1.3rem;
+        }
+
+        .section-controls {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .timeframe-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.06);
+            color: #fff;
+            cursor: pointer;
+            font-size: 0.92rem;
+            font-weight: 600;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: background 0.16s ease, transform 0.12s ease;
+        }
+
+        .timeframe-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateY(-1px);
+        }
+
+        .timeframe-btn.active {
+            background: linear-gradient(135deg, rgba(0,212,255,0.12), rgba(123,44,191,0.12));
+            border: 1px solid transparent;
+            border-image: linear-gradient(90deg, rgba(0,212,255,0.28), rgba(123,44,191,0.24)) 1;
+            box-shadow: 0 0 18px rgba(0, 212, 255, 0.18);
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 48px;
+            color: #9aa6b8;
+        }
+
+        .spinner {
+            width: 44px;
+            height: 44px;
+            border: 4px solid rgba(255, 255, 255, 0.08);
+            border-top-color: rgba(0,212,255,0.95);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 14px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px 10px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            font-size: 0.95rem;
+        }
+
+        th {
+            background: rgba(0, 0, 0, 0.38);
+            color: rgba(0,212,255,0.95);
+            font-weight: 800;
+            text-transform: uppercase;
+            font-size: 0.82rem;
+            letter-spacing: 0.9px;
+            border-bottom: 1px solid rgba(0, 212, 255, 0.18);
+            user-select: none;
+            position: relative;
+        }
+
+        th.sortable {
+            cursor: pointer;
+            padding-right: 28px;
+        }
+
+        th.sortable:hover {
+            background: rgba(0, 0, 0, 0.55);
+        }
+
+        th.sortable::after {
+            content: '⇅';
+            position: absolute;
+            right: 8px;
+            opacity: 0.26;
+            font-size: 0.9rem;
+        }
+
+        th.sort-asc::after {
+            content: '↑';
+            opacity: 1;
+        }
+
+        th.sort-desc::after {
+            content: '↓';
+            opacity: 1;
+        }
+
+        tr:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .rank {
+            font-weight: bold;
+            color: rgba(123,44,191,0.95);
+            width: 60px;
+        }
+
+        .tvl {
+            font-weight: 600;
+        }
+
+        .change {
+            font-weight: bold;
+            padding: 4px 10px;
+            border-radius: 6px;
+            display: inline-block;
+            font-size: 0.9rem;
+        }
+
+        .change.positive {
+            background: rgba(0, 255, 136, 0.14);
+            color: #00ff88;
+        }
+
+        .change.negative {
+            background: rgba(255, 68, 68, 0.12);
+            color: #ff6b6b;
+        }
+
+        .change.neutral {
+            background: rgba(255, 255, 255, 0.06);
+            color: #9aa6b8;
+        }
+
+        /* Expandable rows */
+        .expandable-row {
+            cursor: pointer;
+            transition: background 0.18s ease;
+        }
+
+        .expandable-row:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .expandable-row:focus {
+            outline: 2px solid rgba(0,212,255,0.18);
+            outline-offset: -2px;
+        }
+
+        .expandable-row td:first-child {
+            position: relative;
+            padding-left: 28px;
+        }
+
+        .expand-icon {
+            position: absolute;
+            left: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.75rem;
+            color: rgba(0,212,255,0.95);
+            transition: transform 0.18s ease;
+            font-weight: 700;
+        }
+
+        .expandable-row.expanded .expand-icon {
+            transform: translateY(-50%) rotate(90deg);
+        }
+
+        .expanded-content {
+            display: none;
+            background: rgba(0, 0, 0, 0.12);
+        }
+
+        .expanded-content.show {
+            display: table-row;
+        }
+
+        .expanded-content td {
+            padding: 0;
+        }
+
+        .sub-table-container {
+            padding: 12px 18px 12px 34px;
+        }
+
+        .sub-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .sub-table th {
+            background: rgba(0, 212, 255, 0.08);
+            font-size: 0.75rem;
+            padding: 8px 6px;
+            color: rgba(0,212,255,0.95);
+        }
+
+        .sub-table td {
+            padding: 10px 8px;
+            font-size: 0.9rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        .sub-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .sub-table-title {
+            font-size: 0.88rem;
+            color: #9aa6b8;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sub-table-title strong {
+            color: rgba(0,212,255,0.95);
+        }
+
+        .no-data {
+            color: #7c8794;
+            font-style: italic;
+            padding: 26px;
+            text-align: center;
+        }
+
+        .error {
+            text-align: center;
+            padding: 30px;
+            color: #ff6b6b;
+            background: rgba(255, 68, 68, 0.06);
+            border-radius: 8px;
+        }
+
+        .retry-btn {
+            margin-top: 12px;
+            padding: 8px 18px;
+            border: none;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.06);
+            color: #fff;
+            cursor: pointer;
+            font-size: 0.88rem;
+            transition: background 0.16s ease, transform 0.12s ease;
+        }
+
+        .retry-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateY(-1px);
+        }
+
+        .last-updated {
+            text-align: center;
+            color: #8f9aa9;
+            margin: 18px 0;
+            font-size: 0.92rem;
+        }
+
+        footer {
+            text-align: center;
+            padding: 30px 0 16px;
+            color: #8f9aa9;
+            font-size: 0.88rem;
+        }
+
+        footer a {
+            color: rgba(0,212,255,0.95);
+            text-decoration: none;
+        }
+
+        /* Protocol/Chain specific styles */
+        .protocol-name {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .protocol-name a,
+        .chain-name a,
+        .category-name a {
+            color: #e4e4e4;
+            text-decoration: none;
+            transition: color 0.18s ease;
+        }
+
+        .protocol-name a:hover,
+        .chain-name a:hover,
+        .category-name a:hover {
+            color: rgba(0,212,255,0.95);
+        }
+
+        .protocol-logo {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.06);
+            object-fit: contain;
+        }
+
+        .chains-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            max-width: 200px;
+        }
+
+        .chain-tag {
+            background: rgba(123, 44, 191, 0.22);
+            padding: 3px 8px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            white-space: nowrap;
+        }
+
+        .category-name {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .category-icon {
+            font-size: 1.2rem;
+        }
+
+        .protocol-count {
+            background: linear-gradient(90deg, rgba(0,212,255,0.06), rgba(123,44,191,0.06));
+            color: rgba(0,212,255,0.95);
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 700;
+        }
+
+        .tvl-bar-container {
+            width: 100px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+
+        .tvl-bar {
+            height: 100%;
+            background: linear-gradient(90deg, rgba(0,212,255,0.96), rgba(123,44,191,0.9));
+            border-radius: 4px;
+            transition: width 0.36s ease;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 1100px) {
+            .top-sections-wrapper {
+                grid-template-columns: 1fr;
+            }
+
+            .section,
+            #categories-section {
+                height: calc(100vh - 420px);
+                min-height: 460px;
+            }
+        }
+
+        @media (max-height: 900px) {
+            .section,
+            #categories-section {
+                height: calc(100vh - 340px);
+            }
+        }
+
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 1.9rem;
+            }
+
+            .stats-row {
+                grid-template-columns: 1fr;
+            }
+
+            .top-sections-wrapper {
+                gap: 16px;
+            }
+
+            .section {
+                padding: 16px;
+            }
+
+            .section-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .section-header h2 {
+                font-size: 1.12rem;
+            }
+
+            th, td {
+                padding: 9px 6px;
+                font-size: 0.82rem;
+            }
+
+            .chains-list {
+                max-width: 100px;
+            }
+
+            .protocol-logo {
+                width: 22px;
+                height: 22px;
+            }
+
+            .tvl-bar-container {
+                width: 60px;
+            }
+
+            .sub-table-container {
+                padding: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>DeFi TVL Growth Tracker</h1>
+            <p>Real-time leaders in protocols, chains & categories</p>
+            <div class="header-controls">
+                <button class="refresh-btn" id="refreshBtn">↻ Refresh Data</button>
+            </div>
+        </header>
+
+        <div class="stats-grid">
+            <div class="stats-row">
+                <div class="stat-card">
+                    <div class="value" id="totalProtocols">-</div>
+                    <div class="label">Protocols Tracked (≥$1M TVL)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value" id="totalChains">-</div>
+                    <div class="label">Chains Tracked (≥$10M TVL)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value" id="totalCategories">-</div>
+                    <div class="label">Categories Tracked</div>
+                </div>
+            </div>
+            <div class="stats-row">
+                <div class="stat-card">
+                    <div class="value" id="topGrowth">-</div>
+                    <div class="label">Top Protocol Growth (24H)</div>
+                    <div class="top-name" id="topProtocolName">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value" id="topChainGrowth">-</div>
+                    <div class="label">Top Chain Growth (24H)</div>
+                    <div class="top-name" id="topChainName">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value" id="topCategoryGrowth">-</div>
+                    <div class="label">Top Category Growth (24H)</div>
+                    <div class="top-name" id="topCategoryName">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="top-sections-wrapper">
+            <section class="section" id="protocols-section" aria-labelledby="protocols-heading">
+                <div class="section-header">
+                    <h2 id="protocols-heading"><span class="section-icon">🚀</span> Top Growing Protocols</h2>
+                    <div class="section-controls" role="group" aria-label="Protocols timeframe selection">
+                        <button class="timeframe-btn active" data-section="protocols" data-timeframe="1d" aria-pressed="true">24H</button>
+                        <button class="timeframe-btn" data-section="protocols" data-timeframe="7d" aria-pressed="false">7D</button>
+                        <button class="timeframe-btn" data-section="protocols" data-timeframe="30d" aria-pressed="false">1M</button>
+                    </div>
+                </div>
+                <div class="table-container" id="protocolsContainer" role="region" aria-live="polite">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>Loading protocols...</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section" id="chains-section" aria-labelledby="chains-heading">
+                <div class="section-header">
+                    <h2 id="chains-heading"><span class="section-icon">⛓️</span> Top Growing Chains</h2>
+                    <div class="section-controls" role="group" aria-label="Chains timeframe selection">
+                        <button class="timeframe-btn active" data-section="chains" data-timeframe="1d" aria-pressed="true">24H</button>
+                        <button class="timeframe-btn" data-section="chains" data-timeframe="7d" aria-pressed="false">7D</button>
+                        <button class="timeframe-btn" data-section="chains" data-timeframe="30d" aria-pressed="false">1M</button>
+                    </div>
+                </div>
+                <div class="table-container" id="chainsContainer" role="region" aria-live="polite">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>Loading chains...</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <section class="section" id="categories-section" aria-labelledby="categories-heading">
+            <div class="section-header">
+                <h2 id="categories-heading"><span class="section-icon">📊</span> Category Performance</h2>
+                <div class="section-controls" role="group" aria-label="Categories timeframe selection">
+                    <button class="timeframe-btn active" data-section="categories" data-timeframe="1d" aria-pressed="true">24H</button>
+                    <button class="timeframe-btn" data-section="categories" data-timeframe="7d" aria-pressed="false">7D</button>
+                    <button class="timeframe-btn" data-section="categories" data-timeframe="30d" aria-pressed="false">1M</button>
+                </div>
+            </div>
+            <div class="table-container" id="categoriesContainer" role="region" aria-live="polite">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Loading categories...</p>
+                </div>
+            </div>
+        </section>
+
+        <p class="last-updated" id="lastUpdated"></p>
+
+        <footer>
+            <p>Data from <a href="https://defillama.com" target="_blank" rel="noopener noreferrer">DefiLlama API</a> • Built with ❤️ for DeFi degens</p>
+        </footer>
+    </div>
+
+    <script>
+        'use strict';
+
+        // ============ CONFIGURATION ============
+        const CONFIG = Object.freeze({
+            PROTOCOL_MIN_TVL: 1_000_000,
+            CHAIN_MIN_TVL: 10_000_000,
+            TOP_RESULTS: 50,
+            TOP_SUB_RESULTS: 5,
+            API_URL: 'https://api.llama.fi/protocols',
+            TIMEFRAMES: Object.freeze({
+                DAY: '1d',
+                WEEK: '7d',
+                MONTH: '30d'
+            })
+        });
+
+        // Category icons mapping (emojis)
+        const CATEGORY_ICONS = Object.freeze({
+            'Dexes': '🔄',
+            'DEX': '🔄',
+            'Lending': '🏦',
+            'CDP': '💵',
+            'Bridge': '🌉',
+            'Derivatives': '📈',
+            'Yield': '🌾',
+            'Yield Aggregator': '🌾',
+            'Liquid Staking': '💧',
+            'Liquidity manager': '💧',
+            'Services': '🛠️',
+            'Staking': '🥩',
+            'Farm': '🚜',
+            'Reserve Currency': '💰',
+            'Algo-Stables': '🔢',
+            'Insurance': '🛡️',
+            'Options': '📊',
+            'Indexes': '📑',
+            'Synthetics': '🧪',
+            'Gaming': '🎮',
+            'NFT Lending': '🖼️',
+            'NFT Marketplace': '🪙',
+            'Payments': '💳',
+            'Privacy': '🔐',
+            'Launchpad': '🚀',
+            'Prediction Market': '🎯',
+            'RWA': '🏠',
+            'RWA Lending': '🏠',
+            'Leveraged Farming': '⚡',
+            'Cross Chain': '🔗',
+            'SoFi': '📱',
+            'Oracle': '🔮',
+            'Other': '📦'
+        });
+
+        // Chain name → DefiLlama slug mapping
+        const CHAIN_SLUGS = Object.freeze({
+            'Ethereum': 'ethereum',
+            'Tron': 'tron',
+            'BSC': 'bsc',
+            'BNB Chain': 'bsc',
+            'Polygon': 'polygon',
+            'Arbitrum': 'arbitrum',
+            'Optimism': 'optimism',
+            'Base': 'base',
+            'Avalanche': 'avalanche',
+            'Solana': 'solana',
+            'Fantom': 'fantom',
+            'zkSync Era': 'zksync-era',
+            'Linea': 'linea',
+            'Scroll': 'scroll',
+            'Mantle': 'mantle',
+            'Blast': 'blast',
+            'Metis': 'metis',
+            'Mode': 'mode',
+            'Cronos': 'cronos',
+            'Kava': 'kava',
+            'Celo': 'celo',
+            'Gnosis': 'gnosis',
+            'Harmony': 'harmony',
+            'Moonbeam': 'moonbeam',
+            'Moonriver': 'moonriver',
+            'Astar': 'astar',
+            'Injective': 'injective',
+            'Starknet': 'starknet',
+            'Sui': 'sui',
+            'Aptos': 'aptos',
+            'Cardano': 'cardano',
+            'TON': 'ton',
+            'Near': 'near',
+            'Cosmos': 'cosmos',
+            'Osmosis': 'osmosis'
+        });
+
+        // ============ STATE ============
+        const state = {
+            rawProtocols: null,
+            isLoading: false,
+            expandedChains: new Set(),
+            expandedCategories: new Set(),
+            sectionTimeframes: {
+                protocols: CONFIG.TIMEFRAMES.DAY,
+                categories: CONFIG.TIMEFRAMES.DAY,
+                chains: CONFIG.TIMEFRAMES.DAY
+            },
+            sortState: {
+                protocols: { column: 'change', direction: 'desc' },
+                chains: { column: 'change', direction: 'desc' },
+                categories: { column: 'change', direction: 'desc' }
+            },
+            cache: {
+                protocols: new Map(),
+                chains: new Map(),
+                categories: new Map()
+            }
+        };
+
+        // ============ UTILITIES ============
+        const escapeHtml = (() => {
+            const div = document.createElement('div');
+            return (text) => {
+                div.textContent = text;
+                return div.innerHTML;
+            };
+        })();
+
+        function formatTVL(num) {
+            if (!num || !Number.isFinite(num)) return '$0';
+            if (num >= 1e9) return `${(num / 1e9).toFixed(2)}B`;
+            if (num >= 1e6) return `${(num / 1e6).toFixed(2)}M`;
+            if (num >= 1e3) return `${(num / 1e3).toFixed(2)}K`;
+            return `${num.toFixed(0)}`;
+        }
+
+        function formatPercent(num) {
+            if (num === null || num === undefined || !Number.isFinite(num)) return 'N/A';
+            const sign = num >= 0 ? '+' : '';
+            return `${sign}${num.toFixed(2)}%`;
+        }
+
+        function getChangeClass(num) {
+            if (num === null || num === undefined || !Number.isFinite(num)) return 'neutral';
+            return num >= 0 ? 'positive' : 'negative';
+        }
+
+        function getChangeField(timeframe) {
+            const fieldMap = {
+                [CONFIG.TIMEFRAMES.DAY]: 'change_1d',
+                [CONFIG.TIMEFRAMES.WEEK]: 'change_7d',
+                [CONFIG.TIMEFRAMES.MONTH]: 'change_1m'
+            };
+            return fieldMap[timeframe] || 'change_1d';
+        }
+
+        function getTimeframeLabel(timeframe) {
+            const labelMap = {
+                [CONFIG.TIMEFRAMES.DAY]: '24H',
+                [CONFIG.TIMEFRAMES.WEEK]: '7D',
+                [CONFIG.TIMEFRAMES.MONTH]: '1M'
+            };
+            return labelMap[timeframe] || '24H';
+        }
+
+        function getCategoryIcon(category) {
+            return CATEGORY_ICONS[category] || CATEGORY_ICONS['Other'];
+        }
+
+        function getCategorySlug(category) {
+            return category.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+        }
+
+        function getChainSlug(chainName) {
+            return CHAIN_SLUGS[chainName] || chainName.toLowerCase().replace(/\s+/g, '-');
+        }
+
+        function clearCache() {
+            state.cache.protocols.clear();
+            state.cache.chains.clear();
+            state.cache.categories.clear();
+        }
+
+        // ============ DATA PROCESSING ============
+        function processProtocols(protocols, timeframe) {
+            const cacheKey = timeframe;
+            if (state.cache.protocols.has(cacheKey)) {
+                return state.cache.protocols.get(cacheKey);
+            }
+
+            const field = getChangeField(timeframe);
+            const result = protocols
+                .filter(p => p.tvl >= CONFIG.PROTOCOL_MIN_TVL && p[field] != null && Number.isFinite(p[field]))
+                .map(p => ({
+                    name: p.name,
+                    slug: p.slug,
+                    logo: p.logo || 'https://icons.llama.fi/missing.png',
+                    tvl: p.tvl,
+                    chains: p.chains || [],
+                    change: p[field],
+                    category: p.category || 'Other'
+                }));
+
+            state.cache.protocols.set(cacheKey, result);
+            return result;
+        }
+
+        function processChains(protocols, timeframe) {
+            const cacheKey = timeframe;
+            if (state.cache.chains.has(cacheKey)) {
+                return state.cache.chains.get(cacheKey);
+            }
+
+            const field = getChangeField(timeframe);
+            const chainMap = new Map();
+
+            protocols.forEach(p => {
+                const chains = p.chains || [];
+                const change = p[field];
+
+                if (change == null || !Number.isFinite(change) || chains.length === 0) return;
+
+                chains.forEach(chainName => {
+                    let chainTvl;
+                    if (p.chainTvls && p.chainTvls[chainName] != null && typeof p.chainTvls[chainName] === 'number') {
+                        chainTvl = p.chainTvls[chainName];
+                    } else if (chains.length === 1) {
+                        chainTvl = p.tvl;
+                    } else {
+                        chainTvl = p.tvl / chains.length;
+                    }
+
+                    if (!chainMap.has(chainName)) {
+                        chainMap.set(chainName, {
+                            name: chainName,
+                            totalTvl: 0,
+                            weightedChangeSum: 0,
+                            protocolCount: 0
+                        });
+                    }
+
+                    const chain = chainMap.get(chainName);
+                    chain.totalTvl += chainTvl;
+                    chain.weightedChangeSum += chainTvl * change;
+                    chain.protocolCount += 1;
+                });
+            });
+
+            const result = Array.from(chainMap.values())
+                .filter(c => c.totalTvl >= CONFIG.CHAIN_MIN_TVL)
+                .map(c => ({
+                    name: c.name,
+                    slug: getChainSlug(c.name),
+                    tvl: c.totalTvl,
+                    change: c.totalTvl > 0 ? c.weightedChangeSum / c.totalTvl : 0,
+                    protocolCount: c.protocolCount
+                }));
+
+            state.cache.chains.set(cacheKey, result);
+            return result;
+        }
+
+        function processCategories(protocols, timeframe) {
+            const cacheKey = timeframe;
+            if (state.cache.categories.has(cacheKey)) {
+                return state.cache.categories.get(cacheKey);
+            }
+
+            const field = getChangeField(timeframe);
+            const categoryMap = new Map();
+
+            protocols
+                .filter(p => p.tvl >= CONFIG.PROTOCOL_MIN_TVL && p[field] != null && Number.isFinite(p[field]))
+                .forEach(p => {
+                    const category = p.category || 'Other';
+
+                    if (!categoryMap.has(category)) {
+                        categoryMap.set(category, {
+                            name: category,
+                            totalTvl: 0,
+                            weightedChangeSum: 0,
+                            protocolCount: 0
+                        });
+                    }
+
+                    const cat = categoryMap.get(category);
+                    cat.totalTvl += p.tvl;
+                    cat.weightedChangeSum += p.tvl * p[field];
+                    cat.protocolCount += 1;
+                });
+
+            const result = Array.from(categoryMap.values())
+                .filter(cat => cat.totalTvl > 0)
+                .map(cat => ({
+                    name: cat.name,
+                    tvl: cat.totalTvl,
+                    change: cat.totalTvl > 0 ? cat.weightedChangeSum / cat.totalTvl : 0,
+                    protocolCount: cat.protocolCount
+                }));
+
+            state.cache.categories.set(cacheKey, result);
+            return result;
+        }
+
+        function getTopProtocolsForChain(chainName, timeframe, limit = CONFIG.TOP_SUB_RESULTS) {
+            if (!state.rawProtocols) return [];
+            const field = getChangeField(timeframe);
+
+            return state.rawProtocols
+                .filter(p => {
+                    const chains = p.chains || [];
+                    return chains.includes(chainName) && p.tvl >= CONFIG.PROTOCOL_MIN_TVL && p[field] != null && Number.isFinite(p[field]);
+                })
+                .map(p => ({
+                    name: p.name,
+                    slug: p.slug,
+                    logo: p.logo || 'https://icons.llama.fi/missing.png',
+                    tvl: p.tvl,
+                    change: p[field],
+                    category: p.category || 'Other'
+                }))
+                .sort((a, b) => b.change - a.change)
+                .slice(0, limit);
+        }
+
+        function getTopProtocolsForCategory(categoryName, timeframe, limit = CONFIG.TOP_SUB_RESULTS) {
+            if (!state.rawProtocols) return [];
+            const field = getChangeField(timeframe);
+
+            return state.rawProtocols
+                .filter(p => {
+                    const category = p.category || 'Other';
+                    return category === categoryName && p.tvl >= CONFIG.PROTOCOL_MIN_TVL && p[field] != null && Number.isFinite(p[field]);
+                })
+                .map(p => ({
+                    name: p.name,
+                    slug: p.slug,
+                    logo: p.logo || 'https://icons.llama.fi/missing.png',
+                    tvl: p.tvl,
+                    change: p[field],
+                    category: p.category || 'Other'
+                }))
+                .sort((a, b) => b.change - a.change)
+                .slice(0, limit);
+        }
+
+        // ============ SORTING ============
+        function sortData(data, sortCol, sortDir) {
+            return [...data].sort((a, b) => {
+                let aVal = a[sortCol];
+                let bVal = b[sortCol];
+
+                if (sortCol === 'name' || sortCol === 'category') {
+                    aVal = (aVal || '').toLowerCase();
+                    bVal = (bVal || '').toLowerCase();
+                    if (aVal < bVal) return sortDir === 'asc' ? -1 : 1;
+                    if (aVal > bVal) return sortDir === 'asc' ? 1 : -1;
+                    return 0;
+                }
+
+                aVal = aVal || 0;
+                bVal = bVal || 0;
+                return sortDir === 'asc' ? aVal - bVal : bVal - aVal;
+            });
+        }
+
+        function getSortClass(currentCol, sortCol, sortDir) {
+            if (currentCol !== sortCol) return '';
+            return sortDir === 'asc' ? 'sort-asc' : 'sort-desc';
+        }
+
+        // ============ SUB-TABLE RENDERING ============
+        function renderSubTable(protocols, title, timeframe) {
+            if (protocols.length === 0) {
+                return `<div class="no-data">No protocols found with significant TVL change</div>`;
+            }
+
+            const timeframeLabel = getTimeframeLabel(timeframe);
+
+            const rows = protocols.map((p, i) => `
+                <tr>
+                    <td>#${i + 1}</td>
+                    <td>
+                        <div class="protocol-name">
+                            <img class="protocol-logo" src="${escapeHtml(p.logo)}" alt="" loading="lazy" onerror="this.onerror=null; this.src='https://icons.llama.fi/missing.png'" style="width:22px;height:22px;">
+                            <a href="https://defillama.com/protocol/${escapeHtml(p.slug)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.name)}</a>
+                        </div>
+                    </td>
+                    <td class="tvl">${formatTVL(p.tvl)}</td>
+                    <td><span class="change ${getChangeClass(p.change)}">${formatPercent(p.change)}</span></td>
+                </tr>
+            `).join('');
+
+            return `
+                <div class="sub-table-title">
+                    <span>📈</span> Top 5 TVL Gainers in <strong>${escapeHtml(title)}</strong> (${timeframeLabel})
+                </div>
+                <table class="sub-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Protocol</th>
+                            <th>TVL</th>
+                            <th>Change</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            `;
+        }
+
+        // ============ MAIN TABLE RENDERING ============
+        function renderProtocolsTable(data, sortCol, sortDir) {
+            const sorted = sortData(data, sortCol, sortDir).slice(0, CONFIG.TOP_RESULTS);
+
+            if (sorted.length === 0) {
+                return '<div class="no-data">No protocols found matching criteria.</div>';
+            }
+
+            const rows = sorted.map((p, i) => `
+                <tr>
+                    <td class="rank">#${i + 1}</td>
+                    <td>
+                        <div class="protocol-name">
+                            <img class="protocol-logo" src="${escapeHtml(p.logo)}" alt="" loading="lazy" onerror="this.onerror=null; this.src='https://icons.llama.fi/missing.png'">
+                            <a href="https://defillama.com/protocol/${escapeHtml(p.slug)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.name)}</a>
+                        </div>
+                    </td>
+                    <td class="tvl">${formatTVL(p.tvl)}</td>
+                    <td><span class="change ${getChangeClass(p.change)}">${formatPercent(p.change)}</span></td>
+                    <td>
+                        <div class="chains-list">
+                            ${p.chains.slice(0, 3).map(c => `<span class="chain-tag">${escapeHtml(c)}</span>`).join('')}
+                            ${p.chains.length > 3 ? `<span class="chain-tag">+${p.chains.length - 3}</span>` : ''}
+                        </div>
+                    </td>
+                    <td>${escapeHtml(p.category)}</td>
+                </tr>
+            `).join('');
+
+            return `
+                <table id="protocolsTable" role="grid">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th class="sortable ${getSortClass('name', sortCol, sortDir)}" data-col="name">Protocol</th>
+                            <th class="sortable ${getSortClass('tvl', sortCol, sortDir)}" data-col="tvl">TVL</th>
+                            <th class="sortable ${getSortClass('change', sortCol, sortDir)}" data-col="change">Change</th>
+                            <th>Chains</th>
+                            <th class="sortable ${getSortClass('category', sortCol, sortDir)}" data-col="category">Category</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            `;
+        }
+
+        function renderChainsTable(data, sortCol, sortDir, timeframe) {
+            const sorted = sortData(data, sortCol, sortDir).slice(0, CONFIG.TOP_RESULTS);
+
+            if (sorted.length === 0) {
+                return '<div class="no-data">No chains found matching criteria.</div>';
+            }
+
+            const rows = sorted.map((c, i) => {
+                const isExpanded = state.expandedChains.has(c.name);
+                const topProtocols = isExpanded ? getTopProtocolsForChain(c.name, timeframe) : [];
+
+                return `
+                    <tr class="expandable-row ${isExpanded ? 'expanded' : ''}" 
+                        data-chain="${escapeHtml(c.name)}" 
+                        tabindex="0" 
+                        role="button" 
+                        aria-expanded="${isExpanded}">
+                        <td class="rank">
+                            <span class="expand-icon" aria-hidden="true">▶</span>
+                            #${i + 1}
+                        </td>
+                        <td>
+                            <div class="chain-name">
+                                <a href="https://defillama.com/chain/${escapeHtml(c.slug)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${escapeHtml(c.name)}</a>
+                            </div>
+                        </td>
+                        <td class="tvl">${formatTVL(c.tvl)}</td>
+                        <td><span class="change ${getChangeClass(c.change)}">${formatPercent(c.change)}</span></td>
+                        <td><span class="protocol-count">${c.protocolCount}</span></td>
+                    </tr>
+                    <tr class="expanded-content ${isExpanded ? 'show' : ''}" data-chain-content="${escapeHtml(c.name)}">
+                        <td colspan="5">
+                            <div class="sub-table-container">
+                                ${isExpanded ? renderSubTable(topProtocols, c.name, timeframe) : ''}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            return `
+                <table id="chainsTable" role="grid">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th class="sortable ${getSortClass('name', sortCol, sortDir)}" data-col="name">Chain</th>
+                            <th class="sortable ${getSortClass('tvl', sortCol, sortDir)}" data-col="tvl">TVL</th>
+                            <th class="sortable ${getSortClass('change', sortCol, sortDir)}" data-col="change">Change</th>
+                            <th class="sortable ${getSortClass('protocolCount', sortCol, sortDir)}" data-col="protocolCount">Protocols</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            `;
+        }
+
+        function renderCategoriesTable(data, sortCol, sortDir, timeframe) {
+            const sorted = sortData(data, sortCol, sortDir);
+            const maxTvl = sorted.length > 0 ? Math.max(...sorted.map(c => c.tvl)) : 0;
+
+            if (sorted.length === 0) {
+                return '<div class="no-data">No categories found matching criteria.</div>';
+            }
+
+            const rows = sorted.map((c, i) => {
+                const barWidth = maxTvl > 0 ? (c.tvl / maxTvl) * 100 : 0;
+                const isExpanded = state.expandedCategories.has(c.name);
+                const topProtocols = isExpanded ? getTopProtocolsForCategory(c.name, timeframe) : [];
+
+                return `
+                    <tr class="expandable-row ${isExpanded ? 'expanded' : ''}" 
+                        data-category="${escapeHtml(c.name)}" 
+                        tabindex="0" 
+                        role="button" 
+                        aria-expanded="${isExpanded}">
+                        <td class="rank">
+                            <span class="expand-icon" aria-hidden="true">▶</span>
+                            #${i + 1}
+                        </td>
+                        <td>
+                            <div class="category-name">
+                                <span class="category-icon" aria-hidden="true">${getCategoryIcon(c.name)}</span>
+                                <a href="https://defillama.com/protocols/${getCategorySlug(c.name)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">
+                                    ${escapeHtml(c.name)}
+                                </a>
+                            </div>
+                        </td>
+                        <td>
+                            <div>
+                                <span class="tvl">${formatTVL(c.tvl)}</span>
+                                <div class="tvl-bar-container" aria-hidden="true">
+                                    <div class="tvl-bar" style="width: ${barWidth}%"></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="change ${getChangeClass(c.change)}">${formatPercent(c.change)}</span></td>
+                        <td><span class="protocol-count">${c.protocolCount}</span></td>
+                    </tr>
+                    <tr class="expanded-content ${isExpanded ? 'show' : ''}" data-category-content="${escapeHtml(c.name)}">
+                        <td colspan="5">
+                            <div class="sub-table-container">
+                                ${isExpanded ? renderSubTable(topProtocols, c.name, timeframe) : ''}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            return `
+                <table id="categoriesTable" role="grid">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th class="sortable ${getSortClass('name', sortCol, sortDir)}" data-col="name">Category</th>
+                            <th class="sortable ${getSortClass('tvl', sortCol, sortDir)}" data-col="tvl">Total TVL</th>
+                            <th class="sortable ${getSortClass('change', sortCol, sortDir)}" data-col="change">Avg Change</th>
+                            <th class="sortable ${getSortClass('protocolCount', sortCol, sortDir)}" data-col="protocolCount">Protocols</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            `;
+        }
+
+        // ============ STATS UPDATE ============
+        function updateStats() {
+            if (!state.rawProtocols) return;
+
+            const timeframe = CONFIG.TIMEFRAMES.DAY;
+
+            const processedProtocols = processProtocols(state.rawProtocols, timeframe);
+            const processedChains = processChains(state.rawProtocols, timeframe);
+            const processedCategories = processCategories(state.rawProtocols, timeframe);
+
+            const sortedProtocols = sortData(processedProtocols, 'change', 'desc');
+            const sortedChains = sortData(processedChains, 'change', 'desc');
+            const sortedCategories = sortData(processedCategories, 'change', 'desc');
+
+            document.getElementById('totalProtocols').textContent = processedProtocols.length.toLocaleString();
+            document.getElementById('totalChains').textContent = processedChains.length.toLocaleString();
+            document.getElementById('totalCategories').textContent = processedCategories.length.toLocaleString();
+
+            if (sortedProtocols.length > 0) {
+                document.getElementById('topGrowth').textContent = formatPercent(sortedProtocols[0].change);
+                document.getElementById('topProtocolName').textContent = sortedProtocols[0].name;
+            } else {
+                document.getElementById('topGrowth').textContent = '-';
+                document.getElementById('topProtocolName').textContent = '-';
+            }
+
+            if (sortedChains.length > 0) {
+                document.getElementById('topChainGrowth').textContent = formatPercent(sortedChains[0].change);
+                document.getElementById('topChainName').textContent = sortedChains[0].name;
+            } else {
+                document.getElementById('topChainGrowth').textContent = '-';
+                document.getElementById('topChainName').textContent = '-';
+            }
+
+            if (sortedCategories.length > 0) {
+                document.getElementById('topCategoryGrowth').textContent = formatPercent(sortedCategories[0].change);
+                document.getElementById('topCategoryName').textContent = sortedCategories[0].name;
+            } else {
+                document.getElementById('topCategoryGrowth').textContent = '-';
+                document.getElementById('topCategoryName').textContent = '-';
+            }
+        }
+
+        // ============ SECTION RENDER FUNCTIONS ============
+        function renderProtocolsSection() {
+            if (!state.rawProtocols) return;
+
+            const timeframe = state.sectionTimeframes.protocols;
+            const processedProtocols = processProtocols(state.rawProtocols, timeframe);
+
+            document.getElementById('protocolsContainer').innerHTML = renderProtocolsTable(
+                processedProtocols,
+                state.sortState.protocols.column,
+                state.sortState.protocols.direction
+            );
+        }
+
+        function renderChainsSection() {
+            if (!state.rawProtocols) return;
+
+            const timeframe = state.sectionTimeframes.chains;
+            const processedChains = processChains(state.rawProtocols, timeframe);
+
+            document.getElementById('chainsContainer').innerHTML = renderChainsTable(
+                processedChains,
+                state.sortState.chains.column,
+                state.sortState.chains.direction,
+                timeframe
+            );
+        }
+
+        function renderCategoriesSection() {
+            if (!state.rawProtocols) return;
+
+            const timeframe = state.sectionTimeframes.categories;
+            const processedCategories = processCategories(state.rawProtocols, timeframe);
+
+            document.getElementById('categoriesContainer').innerHTML = renderCategoriesTable(
+                processedCategories,
+                state.sortState.categories.column,
+                state.sortState.categories.direction,
+                timeframe
+            );
+        }
+
+        function renderAll() {
+            renderProtocolsSection();
+            renderChainsSection();
+            renderCategoriesSection();
+            updateStats();
+        }
+
+        // ============ EVENT HANDLERS ============
+        function handleSortClick(e, section, renderFn) {
+            const th = e.target.closest('th.sortable');
+            if (!th) return false;
+
+            const col = th.dataset.col;
+            const sortState = state.sortState[section];
+            const isSameColumn = sortState.column === col;
+
+            sortState.direction = isSameColumn && sortState.direction === 'desc' ? 'asc' : 'desc';
+            sortState.column = col;
+            renderFn();
+            return true;
+        }
+
+        function handleExpandableRowClick(e, expandedSet, renderFn, dataAttr) {
+            const row = e.target.closest('.expandable-row');
+            if (!row || e.target.closest('a')) return false;
+
+            const key = row.dataset[dataAttr];
+            if (!key) return false;
+
+            if (expandedSet.has(key)) {
+                expandedSet.delete(key);
+            } else {
+                expandedSet.add(key);
+            }
+            renderFn();
+            return true;
+        }
+
+        function handleKeyboardExpand(e, expandedSet, renderFn, dataAttr) {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+
+            const row = e.target.closest('.expandable-row');
+            if (!row) return;
+
+            e.preventDefault();
+            const key = row.dataset[dataAttr];
+            if (!key) return;
+
+            if (expandedSet.has(key)) {
+                expandedSet.delete(key);
+            } else {
+                expandedSet.add(key);
+            }
+            renderFn();
+        }
+
+        document.getElementById('protocolsContainer').addEventListener('click', e => {
+            handleSortClick(e, 'protocols', renderProtocolsSection);
+        });
+
+        document.getElementById('chainsContainer').addEventListener('click', e => {
+            if (handleSortClick(e, 'chains', renderChainsSection)) return;
+            handleExpandableRowClick(e, state.expandedChains, renderChainsSection, 'chain');
+        });
+
+        document.getElementById('chainsContainer').addEventListener('keydown', e => {
+            handleKeyboardExpand(e, state.expandedChains, renderChainsSection, 'chain');
+        });
+
+        document.getElementById('categoriesContainer').addEventListener('click', e => {
+            if (handleSortClick(e, 'categories', renderCategoriesSection)) return;
+            handleExpandableRowClick(e, state.expandedCategories, renderCategoriesSection, 'category');
+        });
+
+        document.getElementById('categoriesContainer').addEventListener('keydown', e => {
+            handleKeyboardExpand(e, state.expandedCategories, renderCategoriesSection, 'category');
+        });
+
+        document.querySelectorAll('.timeframe-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const section = btn.dataset.section;
+                const timeframe = btn.dataset.timeframe;
+
+                document.querySelectorAll(`.timeframe-btn[data-section="${section}"]`).forEach(b => {
+                    b.classList.remove('active');
+                    b.setAttribute('aria-pressed', 'false');
+                });
+                btn.classList.add('active');
+                btn.setAttribute('aria-pressed', 'true');
+
+                state.sectionTimeframes[section] = timeframe;
+                state.sortState[section] = { column: 'change', direction: 'desc' };
+
+                switch (section) {
+                    case 'protocols':
+                        renderProtocolsSection();
+                        break;
+                    case 'chains':
+                        renderChainsSection();
+                        break;
+                    case 'categories':
+                        renderCategoriesSection();
+                        break;
+                }
+            });
+        });
+
+        // ============ DATA LOADING ============
+        async function loadData(forceRefresh = false) {
+            if (state.isLoading) return;
+
+            const containers = ['protocolsContainer', 'chainsContainer', 'categoriesContainer'];
+            const refreshBtn = document.getElementById('refreshBtn');
+
+            try {
+                state.isLoading = true;
+                refreshBtn.disabled = true;
+                refreshBtn.textContent = '↻ Loading...';
+
+                if (!state.rawProtocols || forceRefresh) {
+                    const loadingHtml = `
+                        <div class="loading">
+                            <div class="spinner"></div>
+                            <p>Loading data from DefiLlama...</p>
+                        </div>
+                    `;
+                    containers.forEach(id => {
+                        document.getElementById(id).innerHTML = loadingHtml;
+                    });
+
+                    state.expandedChains.clear();
+                    state.expandedCategories.clear();
+                    clearCache();
+
+                    const response = await fetch(CONFIG.API_URL);
+
+                    if (!response.ok) {
+                        throw new Error(`API request failed: ${response.status} ${response.statusText}`);
+                    }
+
+                    state.rawProtocols = await response.json();
+
+                    if (!Array.isArray(state.rawProtocols)) {
+                        throw new Error('Invalid data format received from API');
+                    }
+                }
+
+                renderAll();
+                document.getElementById('lastUpdated').textContent = `Last updated: ${new Date().toLocaleString()}`;
+
+            } catch (err) {
+                console.error('Load error:', err);
+                const errorHtml = `
+                    <div class="error">
+                        <p>Failed to load data: ${escapeHtml(err.message)}</p>
+                        <button class="retry-btn" onclick="loadData(true)">↻ Retry</button>
+                    </div>
+                `;
+                containers.forEach(id => {
+                    document.getElementById(id).innerHTML = errorHtml;
+                });
+            } finally {
+                state.isLoading = false;
+                refreshBtn.disabled = false;
+                refreshBtn.textContent = '↻ Refresh Data';
+            }
+        }
+
+        document.getElementById('refreshBtn').addEventListener('click', () => {
+            loadData(true);
+        });
+
+        loadData();
+    </script>
+</body>
+</html>
+            '
